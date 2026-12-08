@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f3d3e">
+<meta name="description" content="Road trip en van de Christchurch à Picton : 21 jours sur l'île du Sud.">
+<title>Road trip Île du Sud — 21 jours</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="icon" type="image/x-icon" href="favicon.ico" sizes="48x48">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Road trip NZ">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<style>
+  :root{--bg:#fff;--fg:#1b2b2c;--muted:#5d6e6f;--accent:#0f6e6e;--line:#e3eaea}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--fg);overscroll-behavior:none}
+  #map{position:absolute;inset:0}
+  #panel{position:absolute;z-index:5;background:var(--bg);display:flex;flex-direction:column;box-shadow:0 -4px 20px rgba(0,0,0,.2)}
+  #head{padding:10px 14px 4px}
+  #head h1{margin:0;font-size:16px}
+  #head small{color:var(--muted)}
+  #grab{display:none;width:44px;height:5px;border-radius:3px;background:#c5d0d0;margin:8px auto 0}
+  #days{display:flex;gap:6px;overflow-x:auto;padding:6px 14px 10px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  #days::-webkit-scrollbar{display:none}
+  .chip{flex:0 0 auto;border:1px solid var(--line);background:#f4f8f8;border-radius:16px;padding:6px 11px;font-size:13px;cursor:pointer;color:var(--fg);font-family:inherit}
+  .chip.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+  #detail{overflow-y:auto;padding:0 14px 18px;border-top:1px solid var(--line);flex:1;-webkit-overflow-scrolling:touch}
+  #detail h2{font-size:16px;margin:12px 0 2px}
+  #detail h3{font-size:13px;margin:14px 0 4px;color:var(--accent);text-transform:uppercase;letter-spacing:.03em}
+  .meta{font-size:12.5px;color:var(--muted);margin-bottom:6px}
+  .desc{font-size:14px;line-height:1.4;margin:6px 0}
+  .box{font-size:13px;background:#eef6f6;border-radius:8px;padding:6px 9px;margin:8px 0}
+  .stop{display:flex;gap:9px;padding:9px 0;border-bottom:1px solid var(--line);cursor:pointer}
+  .stop:last-child{border:0}
+  .ico{flex:0 0 28px;height:28px;border-radius:50%;background:#eef6f6;display:grid;place-items:center;font-size:15px}
+  .stop b{font-size:14px}
+  .stop p{margin:2px 0 0;font-size:13px;color:var(--muted);line-height:1.35}
+  .star{color:#d98e04}
+  .tools{display:flex;gap:8px;align-items:center;padding:0 14px 2px;font-size:13px}
+  .tools label{display:flex;gap:5px;align-items:center;cursor:pointer}
+  .res{padding:7px 0;border-bottom:1px solid var(--line);font-size:13px}
+  .res:last-child{border:0}
+  .res b{font-size:13.5px}
+  .res .p{color:#0f6e6e;font-weight:600}
+  .res .n{color:var(--muted)}
+  .urg{display:inline-block;background:#fde8d8;color:#b3440c;border-radius:10px;padding:0 7px;font-size:11px;margin-left:4px;font-weight:600}
+  #prof{width:100%;height:auto;display:block;touch-action:none;background:#f7fbfb;border-radius:8px}
+  #prof text{font-size:9px;fill:#5d6e6f}
+  @media (max-width:760px){
+    #panel{left:0;right:0;bottom:0;height:46vh;border-radius:16px 16px 0 0;transition:height .25s;padding-bottom:env(safe-area-inset-bottom)}
+    #panel.peek{height:128px}
+    #panel.full{height:82vh}
+    #grab{display:block}
+    .maplibregl-ctrl-bottom-left,.maplibregl-ctrl-bottom-right{display:none}
+    #live{left:10px}
+  }
+  @media (min-width:761px){
+    #panel{top:0;bottom:0;left:0;width:380px}
+    #live{left:392px}
+  }
+  .mk{width:30px;height:30px;border-radius:50%;background:#fff;border:2.5px solid var(--c,#0f6e6e);display:grid;place-items:center;font-size:15px;box-shadow:0 1px 5px rgba(0,0,0,.35);cursor:pointer}
+  .mk.night{width:34px;height:34px;border-width:3px;font-size:17px}
+  .mk.num{width:22px;height:22px;border-width:2px;background:var(--c);color:#fff;font-size:11px;font-weight:700}
+  .mk.star::after{content:"★";position:absolute;top:-8px;right:-5px;font-size:13px;color:#e7a100;text-shadow:0 0 2px #fff,0 0 2px #fff}
+  .mk.live{width:38px;height:38px;border-color:#d32f2f;font-size:20px;animation:pulse 2s infinite}
+  .mk.live.old{border-color:#888;animation:none;opacity:.8}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(211,47,47,.6)}70%{box-shadow:0 0 0 14px rgba(211,47,47,0)}100%{box-shadow:0 0 0 0 rgba(211,47,47,0)}}
+  .maplibregl-popup-content{font-family:inherit;font-size:13px;padding:10px 12px;max-width:240px}
+  .maplibregl-popup-content b{font-size:14px}
+  .maplibregl-popup-content a{color:var(--accent)}
+  .mbtn{font-size:16px;line-height:1}
+  .mbtn.on{background:#d9efef!important}
+  #pop{position:absolute;top:10px;right:52px;z-index:7;background:#fff;border-radius:10px;box-shadow:0 2px 12px rgba(0,0,0,.3);padding:10px 12px;font-size:13px;display:none;max-width:240px}
+  #pop.show{display:block}
+  #pop label{display:flex;gap:8px;align-items:center;padding:5px 0;cursor:pointer}
+  #pop i{width:12px;height:12px;border-radius:50%;display:inline-block;border:2px solid #fff;box-shadow:0 0 0 1px #888}
+  #pop small{display:block;color:var(--muted);margin-top:6px;line-height:1.3}
+  #live{position:absolute;top:10px;z-index:6;background:#fff;border-radius:18px;padding:6px 12px;font-size:13px;box-shadow:0 2px 8px rgba(0,0,0,.3);display:none;cursor:pointer;max-width:60vw}
+  #live.show{display:block}
+  #sheet{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.45);display:none}
+  #sheet.show{display:flex;align-items:flex-end;justify-content:center}
+  #sheet .card{background:#fff;width:100%;max-width:520px;max-height:90vh;overflow-y:auto;border-radius:16px 16px 0 0;padding:14px 16px calc(18px + env(safe-area-inset-bottom))}
+  @media (min-width:761px){#sheet.show{align-items:center}#sheet .card{border-radius:16px}}
+  #sheet h2{margin:0 0 8px;font-size:17px;display:flex;justify-content:space-between;align-items:center}
+  #sheet h4{margin:16px 0 6px;font-size:13px;color:var(--accent);text-transform:uppercase;letter-spacing:.03em}
+  #sheet .row{display:flex;gap:10px;align-items:center;margin:6px 0;font-size:14px;flex-wrap:wrap}
+  #sheet .row label{flex:1}
+  #sheet input[type=number],#sheet input[type=text],#sheet input[type=password],#sheet select{font:inherit;padding:7px 9px;border:1px solid #c8d4d4;border-radius:8px;width:150px}
+  #sheet button.b{font:inherit;padding:8px 13px;border-radius:8px;border:1px solid var(--accent);background:var(--accent);color:#fff;cursor:pointer}
+  #sheet button.b.alt{background:#fff;color:var(--accent)}
+  #sheet button.b.red{background:#c62828;border-color:#c62828}
+  #sheet p.note{font-size:12.5px;color:var(--muted);line-height:1.4;margin:6px 0}
+  #sheet .status{font-size:13px;margin:6px 0;padding:6px 9px;background:#eef6f6;border-radius:8px}
+  #sheet .x{border:0;background:none;font-size:22px;cursor:pointer}
+  progress{width:100%}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="live" title="Position actuelle"></div>
+<div id="pop">
+  <b>Couches</b>
+  <label><input type="checkbox" data-l="camp"> <i style="background:#2e7d32"></i> Nuits gratuites</label>
+  <label><input type="checkbox" data-l="fuel"> <i style="background:#d32f2f"></i> Stations-service</label>
+  <label><input type="checkbox" data-l="water"> <i style="background:#1e88e5"></i> Eau potable</label>
+  <label><input type="checkbox" data-l="dump"> <i style="background:#8e24aa"></i> Vidange (dump station)</label>
+  <small>Données OpenStreetMap, incomplètes : vérifiez sur place (CamperMate, DOC). Zoomez pour voir les noms.</small>
+</div>
+<div id="panel" class="peek">
+  <div id="grab" aria-hidden="true"></div>
+  <div id="head"><h1>🚐 Road trip Île du Sud <small>· <span id="tot"></span></small></h1></div>
+  <div class="tools"><label><input type="checkbox" id="onlyStar"> ★ Hors sentiers battus seulement</label></div>
+  <div id="days"></div>
+  <div id="detail"></div>
+</div>
+<div id="sheet"><div class="card" id="card"></div></div>
+
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="data.js"></script>
+<script src="layers.js"></script>
+<script>
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const LS=(k,d)=>{try{const v=localStorage.getItem("nzrt:"+k);return v==null?d:JSON.parse(v)}catch(e){return d}};
+const setLS=(k,v)=>{try{localStorage.setItem("nzrt:"+k,JSON.stringify(v))}catch(e){}};
+const ICONS={ville:"🏘️",nature:"🌿",rando:"🥾",lac:"💧",océan:"🌊",fjord:"⛰️",faune:"🐧",vue:"📷",camp:"⛺"};
+const weekColor=d=>d<=7?"#e4572e":d<=14?"#2e86ab":"#6a994e";
+const fmt=n=>Math.round(n).toLocaleString("fr-FR");
+const cfg={conso:LS("conso",11),prix:LS("prix",2.5),detour:LS("detour",10)};
+const dayFuel=d=>{const l=d.km*(1+cfg.detour/100)*cfg.conso/100;return{l,c:l*cfg.prix}};
+const totalFuel=()=>TRIP.reduce((a,d)=>a+dayFuel(d).c,0);
+
+const mobile0=innerWidth<=760;
+const map=new maplibregl.Map({
+  container:"map",
+  style:"https://tiles.openfreemap.org/styles/liberty",
+  bounds:[[166.6,-46.8],[174.3,-40.3]],
+  fitBoundsOptions:{padding:mobile0?{top:20,bottom:150,left:20,right:20}:{top:20,bottom:20,left:400,right:20}},
+  attributionControl:{compact:true}
+});
+map.addControl(new maplibregl.NavigationControl({showCompass:false}),"top-right");
+map.addControl(new maplibregl.GeolocateControl({positionOptions:{enableHighAccuracy:true},trackUserLocation:true}),"top-right");
+class Btns{
+  onAdd(){
+    const c=document.createElement("div");c.className="maplibregl-ctrl maplibregl-ctrl-group";
+    const mk=(t,title,fn,id)=>{const b=document.createElement("button");b.type="button";b.className="mbtn";b.textContent=t;b.title=title;b.setAttribute("aria-label",title);b.onclick=fn;b.id=id;c.appendChild(b)};
+    mk("🛰️","Fond satellite",()=>toggleSat(),"bSat");
+    mk("🗂️","Couches (spots, stations, eau)",()=>document.getElementById("pop").classList.toggle("show"),"bLay");
+    mk("⚙️","Réglages, position, hors-ligne",()=>openSettings(),"bSet");
+    this._c=c;return c;
+  }
+  onRemove(){this._c.remove()}
+}
+map.addControl(new Btns(),"top-right");
+map.addControl(new maplibregl.ScaleControl({unit:"metric"}),"bottom-left");
+
+function updTot(){
+  const km=TRIP.reduce((a,d)=>a+d.km,0);
+  document.getElementById("tot").textContent=`${TRIP.length} j · ${fmt(km)} km · ⛽ ≈ ${fmt(totalFuel())} NZD`;
+}
+updTot();
+
+let current=0;
+const markers=[];
+const panel=document.getElementById("panel");
+const detail=document.getElementById("detail");
+const daysEl=document.getElementById("days");
+const starCb=document.getElementById("onlyStar");
+function chip(label,val){const b=document.createElement("button");b.className="chip";b.textContent=label;b.dataset.v=val;b.onclick=()=>selectDay(val,true);daysEl.appendChild(b)}
+chip("Tout",0);TRIP.forEach(d=>chip("J"+d.day,d.day));
+
+const LDEF={
+  camp:{c:"#2e7d32",minzoom:4,label:"🏕️ Nuit gratuite"},
+  fuel:{c:"#d32f2f",minzoom:6,label:"⛽ Station-service"},
+  water:{c:"#1e88e5",minzoom:9,label:"💧 Eau potable"},
+  dump:{c:"#8e24aa",minzoom:7,label:"🚽 Vidange"}
+};
+
+map.on("load",()=>{
+  map.addSource("sat",{type:"raster",tileSize:256,maxzoom:18,tiles:["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],attribution:"Imagery © Esri, Maxar, Earthstar Geographics"});
+  map.addSource("satlbl",{type:"raster",tileSize:256,maxzoom:18,tiles:["https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}"]});
+  map.addLayer({id:"sat",type:"raster",source:"sat",layout:{visibility:"none"}});
+  map.addLayer({id:"satlbl",type:"raster",source:"satlbl",layout:{visibility:"none"}});
+
+  map.addSource("route",{type:"geojson",data:{type:"FeatureCollection",features:TRIP.map(d=>({type:"Feature",properties:{day:d.day,color:weekColor(d.day)},geometry:{type:"LineString",coordinates:d.line}}))}});
+  map.addLayer({id:"route-casing",type:"line",source:"route",layout:{"line-join":"round","line-cap":"round"},paint:{"line-color":"#fff","line-width":7,"line-opacity":.9}});
+  map.addLayer({id:"route",type:"line",source:"route",layout:{"line-join":"round","line-cap":"round"},paint:{"line-color":["get","color"],"line-width":4}});
+
+  for(const k in LDEF){
+    map.addSource("l-"+k,{type:"geojson",data:LAYERS[k]});
+    map.addLayer({id:"l-"+k,type:"circle",source:"l-"+k,minzoom:LDEF[k].minzoom,layout:{visibility:"none"},
+      paint:{"circle-color":LDEF[k].c,"circle-radius":["interpolate",["linear"],["zoom"],5,4,10,6.5,14,9],"circle-stroke-color":"#fff","circle-stroke-width":2}});
+    map.addLayer({id:"l-"+k+"-lbl",type:"symbol",source:"l-"+k,minzoom:10.5,
+      layout:{visibility:"none","text-field":["get","n"],"text-font":["Noto Sans Regular"],"text-size":11,"text-offset":[0,1.1],"text-anchor":"top","text-optional":true},
+      paint:{"text-color":"#1b2b2c","text-halo-color":"#fff","text-halo-width":1.6}});
+    map.on("click","l-"+k,e=>{
+      const f=e.features[0],p=f.properties,div=document.createElement("div");
+      let h=`<b>${esc(p.n)}</b><br><small>${LDEF[k].label}</small>`;
+      const add=(l,v)=>{if(v)h+=`<br>${l} ${esc(v)}`};
+      add("Opérateur :",p.o);add("Capacité :",p.c);if(p.t)h+="<br>🚻 Toilettes";if(p.w)h+="<br>💧 Eau";if(p.d)h+="<br>🚽 Vidange";
+      add("Carburants :",p.f);add("Horaires :",p.h);add("Frais :",p.fee);
+      if(p.u&&/^https?:\/\//.test(p.u))h+=`<br><a href="${esc(p.u)}" target="_blank" rel="noopener">Site web</a>`;
+      const c=f.geometry.coordinates;
+      h+=`<br><a href="https://www.google.com/maps/search/?api=1&query=${c[1]},${c[0]}" target="_blank" rel="noopener">Ouvrir dans Maps</a>`;
+      div.innerHTML=h;
+      new maplibregl.Popup({offset:10}).setLngLat(c).setDOMContent(div).addTo(map);
+    });
+    map.on("mouseenter","l-"+k,()=>map.getCanvas().style.cursor="pointer");
+    map.on("mouseleave","l-"+k,()=>map.getCanvas().style.cursor="");
+  }
+
+  TRIP.forEach(d=>d.stops.forEach(s=>{
+    const el=document.createElement("div");
+    el.className="mk"+(s.star?" star":"")+(s.night?" night":"");
+    el.style.setProperty("--c",weekColor(d.day));
+    const popup=new maplibregl.Popup({offset:18,closeButton:false}).setHTML(
+      `<b>${s.star?'<span class="star">★</span> ':''}${esc(s.name)}</b><br><small>Jour ${d.day}</small><p style="margin:5px 0 0">${esc(s.text)}</p>`);
+    const marker=new maplibregl.Marker({element:el}).setLngLat(s.ll).setPopup(popup).addTo(map);
+    markers.push({el,day:d.day,star:s.star,marker,stop:s});
+  }));
+  selectDay(0,false);
+  pollLive();setInterval(pollLive,120000);
+  if(LS("share",false))startShare();
+});
+
+function toggleSat(on){
+  const vis=(on==null)?map.getLayoutProperty("sat","visibility")!=="visible":on;
+  ["sat","satlbl"].forEach(i=>map.setLayoutProperty(i,"visibility",vis?"visible":"none"));
+  document.getElementById("bSat").classList.toggle("on",vis);
+}
+document.querySelectorAll("#pop input").forEach(cb=>cb.onchange=()=>{
+  const k=cb.dataset.l,v=cb.checked?"visible":"none";
+  map.setLayoutProperty("l-"+k,"visibility",v);map.setLayoutProperty("l-"+k+"-lbl","visibility",v);
+  document.getElementById("bLay").classList.toggle("on",[...document.querySelectorAll("#pop input")].some(i=>i.checked));
+});
+map.on("click",e=>{if(!(e.originalEvent.target.closest&&e.originalEvent.target.closest("#pop")))document.getElementById("pop").classList.remove("show")});
+
+function selectDay(n,fly){
+  current=n;
+  [...daysEl.children].forEach(c=>c.classList.toggle("on",+c.dataset.v===n));
+  const act=daysEl.querySelector(".on");if(act)act.scrollIntoView({inline:"center",block:"nearest",behavior:"smooth"});
+  const only=starCb.checked;
+  markers.forEach(m=>{
+    const ov=n===0;
+    const show=ov?m.stop.night:(m.day===n&&(!only||m.star||m.stop.night));
+    m.el.style.display=show?"":"none";
+    m.el.classList.toggle("num",ov);
+    m.el.textContent=ov?m.day:(m.stop.night?"🌙":(ICONS[m.stop.cat]||"📍"));
+  });
+  map.setPaintProperty("route","line-opacity",["case",["==",n,0],1,["==",["get","day"],n],1,.18]);
+  map.setPaintProperty("route-casing","line-opacity",["case",["==",n,0],.9,["==",["get","day"],n],.9,.1]);
+  map.setPaintProperty("route","line-width",["case",["==",["get","day"],n],6,4]);
+  hideCursorMk();
+  renderDetail();
+  if(fly){
+    const pts=n===0?TRIP.flatMap(d=>d.line):TRIP[n-1].line.concat(TRIP[n-1].stops.map(s=>s.ll));
+    const b=pts.reduce((bb,p)=>bb.extend(p),new maplibregl.LngLatBounds(pts[0],pts[0]));
+    const mobile=innerWidth<=760;
+    if(mobile&&panel.classList.contains("peek"))panel.classList.remove("peek");
+    map.fitBounds(b,{padding:mobile?{top:60,bottom:panel.classList.contains("full")?innerHeight*.84:innerHeight*.48+20,left:30,right:30}:{top:40,bottom:40,left:420,right:60},duration:900,maxZoom:11});
+  }
+}
+
+/* profil d'altitude */
+let cursorMk=null;
+function hideCursorMk(){if(cursorMk){cursorMk.remove();cursorMk=null}}
+function cumDist(d){
+  if(d._cum)return d._cum;
+  const c=[0],L=d.line;
+  for(let i=1;i<L.length;i++){const k=Math.cos((L[i][1]+L[i-1][1])*Math.PI/360);c.push(c[i-1]+Math.hypot((L[i][0]-L[i-1][0])*k,L[i][1]-L[i-1][1])*111.2)}
+  return d._cum=c;
+}
+function pointAt(d,km){
+  const c=cumDist(d),t=km/d.km*c[c.length-1];let i=c.findIndex(x=>x>=t);if(i<1)i=1;
+  const r=(t-c[i-1])/((c[i]-c[i-1])||1);return[d.line[i-1][0]+(d.line[i][0]-d.line[i-1][0])*r,d.line[i-1][1]+(d.line[i][1]-d.line[i-1][1])*r];
+}
+function profile(d){
+  const P=d.prof;if(!P||P.length<2)return"";
+  const W=320,H=100,l=30,b=16,t=8,r=6;
+  const es=P.map(p=>p[1]),mn=Math.min(...es),mx=Math.max(...es),rng=Math.max(mx-mn,50);
+  const X=km=>l+km/d.km*(W-l-r),Y=e=>t+(1-(e-mn)/rng)*(H-t-b);
+  let up=0;for(let i=1;i<es.length;i++)if(es[i]>es[i-1])up+=es[i]-es[i-1];
+  const line=P.map((p,i)=>(i?"L":"M")+X(p[0]).toFixed(1)+" "+Y(p[1]).toFixed(1)).join("");
+  const area=line+`L${X(P[P.length-1][0]).toFixed(1)} ${H-b}L${X(0)} ${H-b}Z`;
+  return`<h3>Profil d'altitude</h3><div class="meta">Alt. max ${fmt(mx)} m · min ${fmt(mn)} m · dénivelé positif ≈ ${fmt(up)} m · touchez le graphique pour suivre la route</div>
+  <svg id="prof" viewBox="0 0 ${W} ${H}" role="img" aria-label="Profil d'altitude">
+   <path d="${area}" fill="${weekColor(d.day)}" fill-opacity=".25"/><path d="${line}" fill="none" stroke="${weekColor(d.day)}" stroke-width="1.8"/>
+   <line x1="${l}" y1="${H-b}" x2="${W-r}" y2="${H-b}" stroke="#aab8b8"/>
+   <text x="2" y="${t+6}">${fmt(mx)} m</text><text x="2" y="${H-b}">${fmt(mn)} m</text>
+   <text x="${l}" y="${H-3}">0 km</text><text x="${W-r}" y="${H-3}" text-anchor="end">${d.km} km</text>
+   <line id="pcur" x1="0" x2="0" y1="${t}" y2="${H-b}" stroke="#222" stroke-width="1" style="display:none"/>
+   <text id="plab" x="0" y="${t+8}" style="display:none;font-weight:700;fill:#222"></text>
+  </svg>`;
+}
+function bindProfile(d){
+  const svg=document.getElementById("prof");if(!svg)return;
+  const W=320,l=30,r=6;
+  const move=e=>{
+    const rc=svg.getBoundingClientRect();
+    let x=(e.clientX-rc.left)/rc.width*W;x=Math.max(l,Math.min(W-r,x));
+    const km=(x-l)/(W-l-r)*d.km;
+    let best=d.prof[0];for(const p of d.prof)if(Math.abs(p[0]-km)<Math.abs(best[0]-km))best=p;
+    const c=svg.querySelector("#pcur"),lab=svg.querySelector("#plab");
+    c.setAttribute("x1",x);c.setAttribute("x2",x);c.style.display="";
+    lab.textContent=`${Math.round(km)} km · ${fmt(best[1])} m`;lab.setAttribute("x",x>W/2?x-4:x+4);lab.setAttribute("text-anchor",x>W/2?"end":"start");lab.style.display="";
+    const ll=pointAt(d,km);
+    if(!cursorMk){const e2=document.createElement("div");e2.style.cssText="width:14px;height:14px;border-radius:50%;background:#222;border:3px solid #fff;box-shadow:0 0 4px rgba(0,0,0,.5)";cursorMk=new maplibregl.Marker({element:e2}).setLngLat(ll).addTo(map)}else cursorMk.setLngLat(ll);
+  };
+  svg.addEventListener("pointermove",move);svg.addEventListener("pointerdown",move);
+}
+
+function renderDetail(){
+  if(current===0){
+    detail.innerHTML=`<h2>Vue d'ensemble</h2><p class="meta">Appuyez sur un jour pour voir l'étape. ★ = hors sentiers battus · 🌙 = nuit · ⛽ = essence estimée (${cfg.conso} L/100 km, ${cfg.prix} NZD/L) · 🔔 = réservation à faire.</p>`+
+      TRIP.map(d=>`<div class="stop" data-d="${d.day}"><div class="ico" style="background:${weekColor(d.day)};color:#fff;font-size:12px;font-weight:700">${d.day}</div><div><b>${esc(d.title)}</b><p>${d.km} km · ${d.h} h · ⛽ ≈ ${fmt(dayFuel(d).c)} NZD${d.res.some(r=>r.urg)?" · 🔔":""}</p></div></div>`).join("");
+    detail.querySelectorAll(".stop").forEach(e=>e.onclick=()=>selectDay(+e.dataset.d,true));
+    return;
+  }
+  const d=TRIP[current-1],only=starCb.checked,f=dayFuel(d);
+  const list=d.stops.filter(s=>!only||s.star||s.night);
+  detail.innerHTML=`<h2>Jour ${d.day} · ${esc(d.title)}</h2><div class="meta">${d.km} km · ${d.h} h de conduite</div><p class="desc">${esc(d.desc)}</p>
+    <div class="box">🌙 Nuit : ${esc(d.night)}</div>
+    <div class="box">⛽ Essence : <b>≈ ${fmt(f.c)} NZD</b> (${fmt(f.l)} L, +${cfg.detour} % de détours)</div>`+
+    (d.res.length?`<h3>À réserver / prix</h3>`+d.res.map(r=>`<div class="res"><b>${esc(r.n)}</b>${r.urg?'<span class="urg">🔔 à réserver</span>':""}<br><span class="p">${esc(r.p)}</span><br><span class="n">${esc(r.note)}</span></div>`).join("")+`<p class="meta">Prix indicatifs en NZD, à vérifier sur les sites officiels.</p>`:"")+
+    profile(d)+`<h3>Étapes</h3>`+
+    list.map((s,i)=>`<div class="stop" data-i="${i}"><div class="ico">${s.night?"🌙":ICONS[s.cat]||"📍"}</div><div><b>${s.star?'<span class="star">★</span> ':""}${esc(s.name)}</b><p>${esc(s.text)}</p></div></div>`).join("");
+  bindProfile(d);
+  detail.querySelectorAll(".stop").forEach(e=>e.onclick=()=>{
+    const s=list[+e.dataset.i],m=markers.find(x=>x.stop===s);
+    map.flyTo({center:s.ll,zoom:Math.max(map.getZoom(),11),duration:800});
+    if(innerWidth<=760)panel.classList.add("peek");
+    markers.forEach(x=>x.marker.getPopup().isOpen()&&x.marker.togglePopup());
+    m.marker.togglePopup();
+  });
+  detail.scrollTop=0;
+}
+starCb.onchange=()=>selectDay(current,false);
+
+const grab=document.getElementById("grab");
+const states=["peek","","full"];
+const stateIdx=()=>panel.classList.contains("peek")?0:panel.classList.contains("full")?2:1;
+const setState=i=>{panel.classList.remove("peek","full");if(states[i])panel.classList.add(states[i])};
+let y0=null;
+grab.addEventListener("click",()=>setState((stateIdx()+1)%3));
+document.getElementById("head").addEventListener("click",()=>{if(innerWidth<=760&&stateIdx()===0)setState(1)});
+[grab,document.getElementById("head")].forEach(el=>{
+  el.addEventListener("touchstart",e=>{y0=e.touches[0].clientY},{passive:true});
+  el.addEventListener("touchend",e=>{
+    if(y0==null)return;const dy=e.changedTouches[0].clientY-y0;y0=null;
+    if(Math.abs(dy)<30)return;
+    setState(Math.max(0,Math.min(2,stateIdx()+(dy<0?1:-1))));
+  });
+});
+
+/* ===== Position en direct via GitHub (branche "location") ===== */
+function repoName(){
+  const c=LS("repo","");if(c)return c;
+  const h=location.hostname;
+  if(h.endsWith(".github.io")){const o=h.split(".")[0],seg=location.pathname.split("/")[1]||"";return o+"/"+((seg&&!seg.includes("."))?seg:o+".github.io")}
+  return "";
+}
+async function gh(path,opts){
+  opts=opts||{};
+  const tok=LS("token","");
+  const h=Object.assign({Accept:"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28"},opts.headers||{});
+  if(tok)h.Authorization="Bearer "+tok;
+  return fetch("https://api.github.com"+path,Object.assign({cache:"no-store"},opts,{headers:h}));
+}
+const b64=s=>btoa(unescape(encodeURIComponent(s)));
+async function pushPos(obj){
+  const repo=repoName();if(!repo)throw new Error("dépôt GitHub non renseigné");
+  if(!LS("token",""))throw new Error("jeton GitHub manquant");
+  const path=`/repos/${repo}/contents/position.json`;
+  let sha;
+  const r=await gh(`${path}?ref=location`);
+  if(r.ok)sha=(await r.json()).sha;
+  else if(r.status===404){
+    const b=await gh(`/repos/${repo}/branches/location`);
+    if(b.status===404){
+      const rep=await(await gh(`/repos/${repo}`)).json();
+      const ref=await(await gh(`/repos/${repo}/git/ref/heads/${rep.default_branch}`)).json();
+      const c=await gh(`/repos/${repo}/git/refs`,{method:"POST",body:JSON.stringify({ref:"refs/heads/location",sha:ref.object.sha})});
+      if(!c.ok)throw new Error("création de la branche « location » refusée ("+c.status+")");
+    }
+  }else throw new Error("GitHub a répondu "+r.status+" (jeton ou dépôt incorrect ?)");
+  const body={message:"position",branch:"location",content:b64(JSON.stringify(obj))};
+  if(sha)body.sha=sha;
+  const w=await gh(path,{method:"PUT",body:JSON.stringify(body)});
+  if(!w.ok)throw new Error("envoi refusé ("+w.status+") : le jeton doit avoir « Contents : Read and write »");
+}
+let watchId=null,lastPos=null,lastSent=0,sendTimer=null,wake=null,shareMsg="";
+function setShareMsg(m){shareMsg=m;const e=document.getElementById("shareStatus");if(e)e.textContent=m}
+function startShare(){
+  if(!navigator.geolocation){setShareMsg("Géolocalisation indisponible");return}
+  if(watchId!=null)return;
+  setLS("share",true);
+  watchId=navigator.geolocation.watchPosition(p=>{lastPos=p;maybeSend()},e=>setShareMsg("GPS : "+e.message),{enableHighAccuracy:true,maximumAge:30000,timeout:60000});
+  sendTimer=setInterval(()=>maybeSend(),30000);
+  if(navigator.wakeLock)navigator.wakeLock.request("screen").then(w=>wake=w).catch(()=>{});
+  setShareMsg("Partage actif, en attente du GPS…");
+}
+async function stopShare(){
+  setLS("share",false);
+  if(watchId!=null){navigator.geolocation.clearWatch(watchId);watchId=null}
+  clearInterval(sendTimer);if(wake){wake.release().catch(()=>{});wake=null}
+  try{await pushPos(lastPos?posObj(false):{active:false,ts:new Date().toISOString()});setShareMsg("Partage arrêté.")}catch(e){setShareMsg("Arrêté localement ("+e.message+")")}
+}
+function posObj(active){
+  const rd=LS("round",true),p=lastPos.coords,q=rd?100:100000;
+  return{lat:Math.round(p.latitude*q)/q,lon:Math.round(p.longitude*q)/q,ts:new Date().toISOString(),active:active!==false};
+}
+async function maybeSend(force){
+  if(!lastPos)return;
+  const gap=LS("every",5)*60000;
+  if(!force&&Date.now()-lastSent<gap)return;
+  lastSent=Date.now();
+  try{await pushPos(posObj(true));setShareMsg("Dernier envoi : "+new Date().toLocaleTimeString("fr-FR"));pollLive()}
+  catch(e){setShareMsg("Échec : "+e.message);lastSent=Date.now()-gap+60000}
+}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&watchId!=null&&navigator.wakeLock)navigator.wakeLock.request("screen").then(w=>wake=w).catch(()=>{})});
+
+let liveMk=null,liveData=null;
+const ago=ts=>{const m=Math.round((Date.now()-new Date(ts))/60000);return m<1?"à l'instant":m<60?`il y a ${m} min`:m<1440?`il y a ${Math.round(m/60)} h`:`il y a ${Math.round(m/1440)} j`};
+async function pollLive(){
+  const repo=repoName(),badge=document.getElementById("live");
+  if(!repo)return;
+  try{
+    const r=await gh(`/repos/${repo}/contents/position.json?ref=location`,{headers:{Accept:"application/vnd.github.raw+json"}});
+    if(!r.ok){badge.classList.remove("show");return}
+    liveData=await r.json();
+  }catch(e){return}
+  const d=liveData;if(!d||d.lat==null)return;
+  const old=!d.active||Date.now()-new Date(d.ts)>3*3600e3;
+  if(!liveMk){const el=document.createElement("div");el.className="mk live";el.textContent="🚐";liveMk=new maplibregl.Marker({element:el}).setLngLat([d.lon,d.lat]).addTo(map)}
+  liveMk.setLngLat([d.lon,d.lat]);liveMk.getElement().classList.toggle("old",old);
+  liveMk.setPopup(new maplibregl.Popup({offset:22}).setHTML(`<b>🚐 ${old?"Dernière position connue":"Position actuelle"}</b><br>${ago(d.ts)}`));
+  badge.textContent=`🚐 ${old?"Dernière position":"En direct"} · ${ago(d.ts)}`;badge.classList.add("show");
+}
+document.getElementById("live").onclick=()=>{if(liveData)map.flyTo({center:[liveData.lon,liveData.lat],zoom:11,duration:900})};
+
+/* ===== Hors-ligne ===== */
+function tileList(maxZ){
+  const set=new Set(),pts=TRIP.flatMap(d=>d.line);
+  for(let z=5;z<=maxZ;z++){
+    const n=Math.pow(2,z),m=z>=11?0:1;
+    for(const p of pts){
+      const x=Math.floor((p[0]+180)/360*n),la=p[1]*Math.PI/180,y=Math.floor((1-Math.log(Math.tan(la)+1/Math.cos(la))/Math.PI)/2*n);
+      for(let dx=-m;dx<=m;dx++)for(let dy=-m;dy<=m;dy++)set.add(z+"/"+(x+dx)+"/"+(y+dy));
+    }
+  }
+  return[...set];
+}
+async function prefetch(maxZ,bar,msg){
+  const src=map.getSource("openmaptiles"),tpl=src&&src.tiles&&src.tiles[0];
+  if(!tpl){msg.textContent="Modèle de tuiles introuvable, rechargez la page.";return}
+  const cache=await caches.open("tiles-v1"),list=tileList(maxZ);
+  bar.max=list.length;bar.value=0;bar.hidden=false;let ok=0,fail=0,i=0;
+  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
+  const worker=async()=>{while(i<list.length){
+    const t=list[i++],a=t.split("/"),url=tpl.replace("{z}",a[0]).replace("{x}",a[1]).replace("{y}",a[2]);
+    try{if(!(await cache.match(url))){const r=await fetch(url);if(r.ok)await cache.put(url,r);else{fail++;bar.value=ok+fail;continue}}ok++}catch(e){fail++}
+    bar.value=ok+fail;msg.textContent=`${ok+fail}/${list.length} tuiles${fail?` (${fail} échecs)`:""}`;
+  }};
+  await Promise.all(Array.from({length:6},worker));
+  try{
+    const st=map.getStyle(),fonts=new Set();
+    st.layers.forEach(l=>{const f=l.layout&&l.layout["text-font"];if(Array.isArray(f))f.forEach(x=>typeof x==="string"&&fonts.add(x))});
+    for(const f of fonts)for(const rg of["0-255","256-511"]){
+      const u=st.glyphs.replace("{fontstack}",encodeURIComponent(f)).replace("{range}",rg);
+      try{if(!(await cache.match(u))){const r=await fetch(u);if(r.ok)await cache.put(u,r)}}catch(e){}
+    }
+  }catch(e){}
+  msg.textContent=`Terminé : ${ok} tuiles enregistrées${fail?`, ${fail} échecs`:""}. La carte fonctionnera sans réseau dans cette zone.`;
+}
+
+/* ===== Réglages ===== */
+let installEv=null;
+addEventListener("beforeinstallprompt",e=>{e.preventDefault();installEv=e;const b=document.getElementById("btnInstall");if(b)b.hidden=false});
+function openSettings(){
+  const s=document.getElementById("sheet"),c=document.getElementById("card");
+  c.innerHTML=`<h2>Réglages <button class="x" id="xs" aria-label="Fermer">×</button></h2>
+  <button class="b" id="btnInstall" ${installEv?"":"hidden"}>📲 Installer l'application</button>
+  <h4>Essence</h4>
+  <div class="row"><label for="sc">Consommation (L/100 km)</label><input id="sc" type="number" step="0.1" min="4" max="30" value="${cfg.conso}"></div>
+  <div class="row"><label for="sp">Prix du litre (NZD)</label><input id="sp" type="number" step="0.01" min="1" max="6" value="${cfg.prix}"></div>
+  <div class="row"><label for="sd">Détours en plus des routes (%)</label><input id="sd" type="number" step="1" min="0" max="40" value="${cfg.detour}"></div>
+  <h4>Hors-ligne</h4>
+  <p class="note">Enregistre le fond de carte le long de l'itinéraire pour l'utiliser sans réseau (Fiordland, côte ouest). À faire en Wi-Fi avant de partir. Le satellite n'est conservé que pour les zones déjà affichées.</p>
+  <div class="row"><label for="sz">Niveau de détail</label><select id="sz"><option value="11">Standard (zoom 11)</option><option value="12">Détaillé (zoom 12, plus lourd)</option></select></div>
+  <button class="b alt" id="btnPre">Télécharger la carte hors-ligne</button>
+  <progress id="pbar" hidden></progress><div class="status" id="pmsg" style="display:none"></div>
+  <h4>Partager ma position</h4>
+  <p class="note">Envoie votre position dans un fichier de votre dépôt GitHub (branche <code>location</code>). Toute personne qui ouvre la carte voit alors 🚐. <b>Le dépôt étant public, la position l'est aussi.</b> Le navigateur ne suit la position que si l'application reste ouverte au premier plan.</p>
+  <div class="row"><label for="rp">Dépôt (utilisateur/nom)</label><input id="rp" type="text" value="${esc(repoName())}" placeholder="pseudo/depot"></div>
+  <div class="row"><label for="tk">Jeton GitHub (propriétaire seulement)</label><input id="tk" type="password" autocomplete="off" value="${esc(LS("token",""))}" placeholder="github_pat_…"></div>
+  <div class="row"><label for="ev">Envoyer toutes les</label><select id="ev"><option value="1">1 min</option><option value="5">5 min</option><option value="15">15 min</option></select></div>
+  <div class="row"><label><input type="checkbox" id="rd" ${LS("round",true)?"checked":""}> Arrondir à ≈ 1 km (recommandé)</label></div>
+  <div class="status" id="shareStatus">${esc(shareMsg||(LS("share",false)?"Partage actif":"Partage inactif"))}</div>
+  <div class="row"><button class="b" id="bOn">▶ Activer</button><button class="b red" id="bOff">■ Arrêter</button><button class="b alt" id="bNow">Envoyer maintenant</button></div>
+  <p class="note">Le jeton reste uniquement dans ce téléphone. Créez-le dans GitHub → Settings → Developer settings → Fine-grained tokens : accès limité à ce dépôt, permission « Contents : Read and write », expiration à la fin du voyage.</p>`;
+  s.classList.add("show");
+  const q=id=>document.getElementById(id);
+  q("ev").value=String(LS("every",5));
+  q("xs").onclick=()=>s.classList.remove("show");
+  s.onclick=e=>{if(e.target===s)s.classList.remove("show")};
+  const num=(id,key)=>q(id).onchange=()=>{const v=parseFloat(q(id).value);if(!isNaN(v)&&v>=0){cfg[key]=v;setLS(key,v);updTot();renderDetail()}};
+  num("sc","conso");num("sp","prix");num("sd","detour");
+  q("btnInstall").onclick=()=>{if(installEv){installEv.prompt();installEv=null}q("btnInstall").hidden=true};
+  q("btnPre").onclick=async()=>{
+    const z=+q("sz").value,n=tileList(z).length;
+    if(!confirm(`Télécharger environ ${n} tuiles (de l'ordre de ${Math.round(n*0.04)} à ${Math.round(n*0.12)} Mo) ?`))return;
+    q("pmsg").style.display="";q("btnPre").disabled=true;
+    await prefetch(z,q("pbar"),q("pmsg"));q("btnPre").disabled=false;
+  };
+  q("rp").onchange=()=>setLS("repo",q("rp").value.trim());
+  q("tk").onchange=()=>setLS("token",q("tk").value.trim());
+  q("ev").onchange=()=>setLS("every",+q("ev").value);
+  q("rd").onchange=()=>setLS("round",q("rd").checked);
+  q("bOn").onclick=()=>{setLS("repo",q("rp").value.trim());setLS("token",q("tk").value.trim());startShare();if(lastPos)maybeSend(true)};
+  q("bOff").onclick=stopShare;
+  q("bNow").onclick=()=>{if(!lastPos){setShareMsg("Pas encore de position GPS");return}maybeSend(true)};
+}
+
+if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostname==="localhost"||location.hostname==="127.0.0.1")){
+  addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
+}
+</script>
+</body>
+</html>
